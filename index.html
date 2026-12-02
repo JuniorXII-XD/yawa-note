@@ -1,0 +1,697 @@
+<title>โน้ตเพลงยะวา</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mali:wght@600;700&family=Sarabun:wght@400;500;600&display=swap">
+<style>
+/* Layout: score grid of 64 bars (8 per row on wide screens, 4 then 2 on narrower ones), settings panel, floating transport bar at the bottom.
+   Palette is taken from the sheet itself: sky blue ground, honey cells, brown ink. */
+:root {
+  --bg: #e2f0fb;
+  --panel: #f3f9ff;
+  --line: #c3dcef;
+  --ink: #5a3a1a;
+  --muted: #7d6141;
+  --cell: #ffdc94;
+  --cell-edge: #fff2cf;
+  --cell-ink: #4a3015;
+  --active: #5a3a1a;
+  --active-ink: #fff3d6;
+  --bar-on: #e0762b;
+  --focus: #c25a14;
+  --btn: #5a3a1a;
+  --btn-ink: #fff3d6;
+  --btn-soft: #e8f2fb;
+  --err: #b3261e;
+  --shadow: rgba(60, 40, 15, 0.18);
+  --font-display: 'Mali', 'Sarabun', 'Noto Sans Thai', system-ui, sans-serif;
+  --font-body: 'Sarabun', 'Noto Sans Thai', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121c2a;
+    --panel: #1b2a3d;
+    --line: #2c4160;
+    --ink: #f3dfb2;
+    --muted: #b9a37c;
+    --cell: #5a4726;
+    --cell-edge: #7a6338;
+    --cell-ink: #fbe9bd;
+    --active: #ffd27a;
+    --active-ink: #2b1b08;
+    --bar-on: #f29b54;
+    --focus: #ffb877;
+    --btn: #ffd27a;
+    --btn-ink: #2b1b08;
+    --btn-soft: #26384f;
+    --err: #ff8a80;
+    --shadow: rgba(0, 0, 0, 0.45);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121c2a;
+  --panel: #1b2a3d;
+  --line: #2c4160;
+  --ink: #f3dfb2;
+  --muted: #b9a37c;
+  --cell: #5a4726;
+  --cell-edge: #7a6338;
+  --cell-ink: #fbe9bd;
+  --active: #ffd27a;
+  --active-ink: #2b1b08;
+  --bar-on: #f29b54;
+  --focus: #ffb877;
+  --btn: #ffd27a;
+  --btn-ink: #2b1b08;
+  --btn-soft: #26384f;
+  --err: #ff8a80;
+  --shadow: rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 12px;
+}
+button, select, textarea, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.app { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+header { order: 0; }
+h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2rem, 7vw, 3.2rem);
+  line-height: 1.25;
+  margin: 0;
+  text-wrap: balance;
+}
+.sub { margin: 4px 0 0; max-width: 62ch; }
+.legend { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; max-width: 70ch; }
+
+.score { order: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+@media (min-width: 560px) { .score { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1000px) {
+  .score { grid-template-columns: repeat(8, minmax(0, 1fr)); order: 2; }
+  .settings { order: 1; }
+}
+.bar {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--cell);
+  color: var(--cell-ink);
+  border: 2px solid var(--cell-edge);
+  border-radius: 4px;
+  padding: 14px 3px 5px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  scroll-margin-block: 90px 150px;
+}
+.bar.start { box-shadow: inset 5px 0 0 var(--bar-on); }
+.bar.playing { border-color: var(--bar-on); }
+.num { position: absolute; top: 1px; left: 7px; font-size: 0.62rem; opacity: 0.6; font-variant-numeric: tabular-nums; }
+.slot { text-align: center; font-size: 1.3rem; line-height: 1.7; border-radius: 4px; min-width: 0; }
+.slot.on { background: var(--active); color: var(--active-ink); }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+}
+.settings { order: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 18px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label, .field .lab { font-weight: 600; font-size: 0.92rem; }
+.field output { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
+input[type="range"] { width: 100%; accent-color: var(--bar-on); min-height: 32px; }
+select {
+  background: var(--btn-soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  min-height: 40px;
+  width: 100%;
+}
+.checks { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; grid-column: 1 / -1; }
+.checks label { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.checks input { width: 20px; height: 20px; accent-color: var(--bar-on); }
+
+.edit { order: 3; }
+.edit summary { cursor: pointer; font-weight: 600; }
+.edit p { margin: 8px 0; color: var(--muted); font-size: 0.9rem; }
+textarea {
+  width: 100%;
+  min-height: 240px;
+  background: var(--btn-soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 1.05rem;
+  line-height: 1.8;
+  resize: vertical;
+}
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+#msg { font-size: 0.92rem; }
+#msg.bad { color: var(--err); }
+
+.soft {
+  background: var(--btn-soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 40px;
+  padding: 0 14px;
+  cursor: pointer;
+}
+.primary {
+  background: var(--btn);
+  color: var(--btn-ink);
+  border: 0;
+  border-radius: 12px;
+  min-height: 46px;
+  padding: 0 20px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.transport {
+  order: 4;
+  position: sticky;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 6px 24px var(--shadow);
+  padding: 10px 12px;
+}
+.pos { font-variant-numeric: tabular-nums; font-size: 0.95rem; min-width: 9.5em; }
+.tempo { display: inline-flex; align-items: center; gap: 6px; }
+.tempo .soft { width: 40px; padding: 0; font-size: 1.2rem; }
+#bpmShow { min-width: 3.2ch; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tempo small { color: var(--muted); }
+#metro { display: inline-flex; align-items: center; gap: 8px; }
+.dot {
+  width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid var(--muted);
+  transition: transform 0.08s;
+}
+#metro[aria-pressed="true"] { border-color: var(--bar-on); }
+#metro[aria-pressed="true"] .dot { background: var(--bar-on); border-color: var(--bar-on); }
+.dot.tick { transform: scale(1.7); }
+@media (prefers-reduced-motion: reduce) { .dot { transition: none; } }
+</style>
+
+<main class="app">
+  <header>
+    <h1>โน้ตเพลงยะวา</h1>
+    <p class="sub">กดเล่นเพื่อฟังเสียงโน้ตพร้อมจังหวะเมโทรนอม แตะห้องไหนก็ได้เพื่อเริ่มจากห้องนั้น</p>
+    <p class="legend">ด ร ม ฟ ซ ล ท คือ โด เร มี ฟา ซอล ลา ที · จุดบนตัวอักษรคือเสียงสูงขึ้น 1 ช่วงเสียง · ขีด (-) คือจังหวะที่ไม่มีโน้ต · 1 ห้องมี 4 จังหวะ</p>
+  </header>
+
+  <section class="score" id="score" aria-label="โน้ตเพลงยะวา"></section>
+
+  <section class="panel settings" aria-label="ตั้งค่าเสียง">
+    <div class="field">
+      <label for="bpm">ความเร็ว <output id="bpmOut">96</output> จังหวะ/นาที</label>
+      <input type="range" id="bpm" min="40" max="300" step="1" value="96">
+    </div>
+    <div class="field">
+      <label for="volNote">เสียงโน้ต</label>
+      <input type="range" id="volNote" min="0" max="1" step="0.01" value="0.8">
+    </div>
+    <div class="field">
+      <label for="volClick">เสียงเมโทรนอม</label>
+      <input type="range" id="volClick" min="0" max="1" step="0.01" value="0.6">
+    </div>
+    <div class="field">
+      <label for="timbre">เสียงเครื่องดนตรี</label>
+      <select id="timbre">
+        <option value="ranat">ระนาด</option>
+        <option value="flute">ขลุ่ย</option>
+        <option value="piano">เปียโน</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="tonic">ตั้งเสียง "ด" (โด) ที่โน้ต</label>
+      <select id="tonic">
+        <option value="0">C</option>
+        <option value="1">C♯</option>
+        <option value="2">D</option>
+        <option value="3">E♭</option>
+        <option value="4">E</option>
+        <option value="5">F</option>
+        <option value="6">F♯</option>
+        <option value="7">G</option>
+        <option value="8">A♭</option>
+        <option value="9">A</option>
+        <option value="10">B♭</option>
+        <option value="11">B</option>
+      </select>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="countIn" checked> นับนำ 1 ห้องก่อนเล่น</label>
+      <label><input type="checkbox" id="loop"> เล่นวนซ้ำ</label>
+      <label><input type="checkbox" id="sustain"> ลากเสียงต่อตามขีด</label>
+    </div>
+  </section>
+
+  <details class="panel edit">
+    <summary>แก้โน้ตหรือพิมพ์โน้ตเอง</summary>
+    <p>ห้องละ 4 ช่อง คั่นห้องด้วย | ใช้ - แทนจังหวะที่ไม่มีโน้ต ใส่ ' ต่อท้ายเพื่อเสียงสูง (เช่น ด') ใส่ , ต่อท้ายเพื่อเสียงต่ำ</p>
+    <textarea id="src" spellcheck="false" aria-label="โน้ตเพลงแบบตัวอักษร"></textarea>
+    <div class="row">
+      <button class="primary" id="apply" type="button">ใช้โน้ตนี้</button>
+      <button class="soft" id="reset" type="button">คืนค่าเดิม</button>
+      <span id="msg" role="status"></span>
+    </div>
+  </details>
+
+  <div class="transport" role="group" aria-label="ควบคุมการเล่น">
+    <button class="primary" id="play" type="button" aria-label="เล่น"><span id="playIcon"></span><span id="playLabel">เล่น</span></button>
+    <div class="pos" id="pos">ห้อง 1 / 64</div>
+    <div class="tempo">
+      <button class="soft" id="bpmDown" type="button" aria-label="ช้าลง">−</button>
+      <span id="bpmShow">96</span>
+      <button class="soft" id="bpmUp" type="button" aria-label="เร็วขึ้น">+</button>
+    </div>
+    <button class="soft" id="metro" type="button" aria-pressed="true"><span class="dot" id="dot"></span>เมโทรนอม</button>
+  </div>
+</main>
+
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+
+  // Score as read from the sheet. ' after a letter = one octave higher.
+  var ROWS = [
+    "- - - - | - - - ฟ | - - - - | - - - ฟ | - - - - | - - - ฟ | - - - - | - - - ฟ",
+    "- - - ร | - ร - ร | - ฟ - ซ | - ฟ - ฟ | - - - ร | - ร - ร | - ฟ - ซ | - ฟ - ฟ",
+    "- ด - ร | - ฟ - ฟ | - ด - ร | - ฟ - ฟ | - ด - ร | - ฟ - ฟ | - ล - ซ | - ล - ล",
+    "- - - - | - - - - | - ด' - ด' | - - - ล | - - - - | - - - - | - ด' - ด' | - - - ล",
+    "- - - ล | - ด' - ล | - ด' - ร' | - ด' - ด' | - - - ล | - ด' - ล | - ด' - ร' | - ด' - ด'",
+    "- - - ร' | - ด' - ด' | - ฟ' - ร' | - ด' - ด' | - ซ - ล | - ด' - ด' | - ซ - ล | - ด' - ด'",
+    "- - - ร' | - ด' - ด' | - ฟ' - ร' | - ด' - ด' | - ซ - ล | - ด' - ด' | - ซ - ล | - ด' - ด'",
+    "- - - ร' | - ด' - ล | - ด' - ร' | - ด' - ด' | - ล - ซ | - ฟ - ร | - ฟ - ซ | - ฟ - ฟ"
+  ];
+  var DEFAULT_TEXT = ROWS.join(" |\n");
+
+  var SEMI = { 'ด': 0, 'ร': 2, 'ม': 4, 'ฟ': 5, 'ซ': 7, 'ล': 9, 'ท': 11, d: 0, r: 2, m: 4, f: 5, s: 7, l: 9, t: 11 };
+  var TH = { d: 'ด', r: 'ร', m: 'ม', f: 'ฟ', s: 'ซ', l: 'ล', t: 'ท' };
+
+  function parseToken(p) {
+    if (/^[-–—]$/.test(p)) return { dash: true };
+    var m = /^([ดรมฟซลทdrmfslt])([ํำ'’ฺ,]*)$/i.exec(p);
+    if (!m) return null;
+    var k = m[1].toLowerCase();
+    var oct = 0;
+    for (var i = 0; i < m[2].length; i++) {
+      var ch = m[2][i];
+      oct += (ch === 'ฺ' || ch === ',') ? -1 : 1;
+    }
+    return { dash: false, letter: TH[k] || m[1], oct: oct, semis: SEMI[k] + 12 * oct };
+  }
+  function parseScore(text) {
+    var bars = text.split('|').map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!bars.length) throw new Error('ยังไม่มีโน้ต');
+    var out = [];
+    bars.forEach(function (b, i) {
+      var parts = b.split(/\s+/);
+      if (parts.length !== 4) throw new Error('ห้องที่ ' + (i + 1) + ' มี ' + parts.length + ' ช่อง (ต้องมี 4 ช่อง)');
+      parts.forEach(function (p) {
+        var tk = parseToken(p);
+        if (!tk) throw new Error('ห้องที่ ' + (i + 1) + ': อ่านตัว "' + p + '" ไม่ออก');
+        out.push(tk);
+      });
+    });
+    return out;
+  }
+  function label(tk) {
+    if (tk.dash) return '-';
+    return tk.letter + (tk.oct > 0 ? 'ํ'.repeat(tk.oct) : '') + (tk.oct < 0 ? 'ฺ'.repeat(-tk.oct) : '');
+  }
+  function toText() {
+    var lines = [];
+    for (var b = 0; b < tokens.length / 4; b += 8) {
+      var bars = [];
+      for (var j = b; j < Math.min(b + 8, tokens.length / 4); j++) {
+        bars.push(tokens.slice(j * 4, j * 4 + 4).map(label).join(' '));
+      }
+      lines.push(bars.join(' | '));
+    }
+    return lines.join(' |\n');
+  }
+
+  var tokens = [], hold = [], slotEls = [], barEls = [];
+  var scoreEl = $('#score');
+
+  function computeHold() {
+    hold = new Array(tokens.length).fill(0);
+    for (var i = 0; i < tokens.length; i++) {
+      if (tokens[i].dash) continue;
+      var n = 1;
+      while (i + n < tokens.length && tokens[i + n].dash && n < 8) n++;
+      hold[i] = n;
+    }
+  }
+  function render() {
+    scoreEl.textContent = '';
+    slotEls = []; barEls = [];
+    var nBars = tokens.length / 4;
+    for (var b = 0; b < nBars; b++) {
+      var bar = document.createElement('div');
+      bar.className = 'bar';
+      bar.dataset.bar = b;
+      bar.tabIndex = 0;
+      bar.setAttribute('role', 'button');
+      bar.setAttribute('aria-label', 'ห้องที่ ' + (b + 1) + ' เริ่มเล่นจากห้องนี้');
+      var num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = b + 1;
+      bar.appendChild(num);
+      for (var s = 0; s < 4; s++) {
+        var sp = document.createElement('span');
+        sp.className = 'slot';
+        sp.textContent = label(tokens[b * 4 + s]);
+        bar.appendChild(sp);
+        slotEls.push(sp);
+      }
+      scoreEl.appendChild(bar);
+      barEls.push(bar);
+    }
+    state.startBar = 0;
+    barEls[0].classList.add('start');
+    setPosText('ห้อง 1 / ' + nBars);
+  }
+
+  // ---------- audio ----------
+  var ctx = null, noteBus, clickBus, sess = null;
+  var bpm = 96;
+  var metroOn = true;
+
+  function ensureAudio() {
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
+      var comp = ctx.createDynamicsCompressor();
+      noteBus = ctx.createGain();
+      clickBus = ctx.createGain();
+      noteBus.connect(comp);
+      clickBus.connect(comp);
+      comp.connect(ctx.destination);
+      applyVolumes();
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+  }
+  function applyVolumes() {
+    if (!ctx) return;
+    var vn = Number($('#volNote').value), vc = Number($('#volClick').value);
+    noteBus.gain.value = vn * vn;
+    clickBus.gain.value = vc * vc;
+  }
+  function newSession() {
+    if (sess) {
+      var old = sess;
+      old.n.gain.cancelScheduledValues(ctx.currentTime);
+      old.n.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+      old.c.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+      setTimeout(function () { try { old.n.disconnect(); old.c.disconnect(); } catch (e) {} }, 300);
+    }
+    sess = { n: ctx.createGain(), c: ctx.createGain() };
+    sess.n.connect(noteBus);
+    sess.c.connect(clickBus);
+  }
+  function freqOf(tk) {
+    var tonic = Number($('#tonic').value);
+    var midi = 60 + tonic + tk.semis;
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+  function osc(type, f, t, stopAt) {
+    var o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.value = f;
+    o.start(t);
+    o.stop(stopAt);
+    return o;
+  }
+  function playNote(f, t, dur, kind) {
+    var out = ctx.createGain();
+    out.connect(sess.n);
+    if (kind === 'ranat') {
+      var end = t + 1.0;
+      var g1 = ctx.createGain(), g2 = ctx.createGain();
+      g1.gain.setValueAtTime(0.0001, t);
+      g1.gain.linearRampToValueAtTime(0.7, t + 0.003);
+      g1.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+      g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.linearRampToValueAtTime(0.3, t + 0.002);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      osc('sine', f, t, end).connect(g1).connect(out);
+      osc('sine', f * 3, t, end).connect(g2).connect(out);
+      out.gain.value = 0.55;
+    } else if (kind === 'flute') {
+      var d = Math.max(dur, 0.18), end2 = t + d + 0.12;
+      var o1 = osc('sine', f, t, end2), o2 = osc('sine', f * 2, t, end2);
+      var lfo = osc('sine', 5.2, t, end2);
+      var lg = ctx.createGain();
+      lg.gain.value = 7;
+      lfo.connect(lg);
+      lg.connect(o1.detune);
+      lg.connect(o2.detune);
+      var g = ctx.createGain(), g2b = ctx.createGain();
+      g2b.gain.value = 0.12;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.5, t + 0.05);
+      g.gain.setValueAtTime(0.5, t + Math.max(0.06, d - 0.08));
+      g.gain.linearRampToValueAtTime(0.0001, t + d + 0.05);
+      o1.connect(g);
+      o2.connect(g2b).connect(g);
+      g.connect(out);
+      out.gain.value = 0.8;
+    } else {
+      var endP = t + Math.max(0.6, dur + 0.25);
+      var gp = ctx.createGain();
+      gp.gain.setValueAtTime(0.0001, t);
+      gp.gain.linearRampToValueAtTime(0.6, t + 0.004);
+      gp.gain.exponentialRampToValueAtTime(0.001, endP);
+      var a = osc('triangle', f, t, endP + 0.05);
+      var b = osc('sine', f * 2, t, endP + 0.05);
+      var c = osc('sine', f * 3, t, endP + 0.05);
+      var gb = ctx.createGain(), gc = ctx.createGain();
+      gb.gain.value = 0.25; gc.gain.value = 0.08;
+      a.connect(gp);
+      b.connect(gb).connect(gp);
+      c.connect(gc).connect(gp);
+      gp.connect(out);
+      out.gain.value = 0.8;
+    }
+  }
+  function click(t, accent) {
+    var o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.value = accent ? 1600 : 1100;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(accent ? 0.9 : 0.55, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    o.connect(g).connect(sess.c);
+    o.start(t);
+    o.stop(t + 0.07);
+  }
+
+  // ---------- scheduler ----------
+  var state = { playing: false, pos: 0, countLeft: 0, nextTime: 0, finished: false, startBar: 0 };
+  var visQ = [], timer = null, raf = 0, lastBar = -1, lastSlot = -1, flashT = 0;
+
+  function step(t) {
+    var bl = 60 / bpm;
+    if (state.countLeft > 0) {
+      var n = 5 - state.countLeft;
+      if (metroOn) click(t, n === 1);
+      visQ.push({ t: t, count: n });
+      state.countLeft--;
+    } else {
+      var p = state.pos;
+      if (metroOn) click(t, p % 4 === 0);
+      var tk = tokens[p];
+      if (!tk.dash) {
+        var dur = $('#sustain').checked ? hold[p] * bl * 0.96 : bl * 0.9;
+        playNote(freqOf(tk), t, dur, $('#timbre').value);
+      }
+      visQ.push({ t: t, pos: p });
+      state.pos++;
+      if (state.pos >= tokens.length) {
+        if ($('#loop').checked) {
+          state.pos = 0;
+        } else {
+          state.finished = true;
+          visQ.push({ t: t + bl, end: true });
+        }
+      }
+    }
+    state.nextTime += bl;
+  }
+  function schedule() {
+    var horizon = ctx.currentTime + 0.14;
+    while (state.nextTime < horizon && !state.finished) step(state.nextTime);
+  }
+  function clearActive() {
+    if (lastSlot >= 0 && slotEls[lastSlot]) slotEls[lastSlot].classList.remove('on');
+    if (lastBar >= 0 && barEls[lastBar]) barEls[lastBar].classList.remove('playing');
+    lastSlot = -1; lastBar = -1;
+  }
+  function setPosText(s) { $('#pos').textContent = s; }
+  function flash() {
+    var dot = $('#dot');
+    dot.classList.add('tick');
+    clearTimeout(flashT);
+    flashT = setTimeout(function () { dot.classList.remove('tick'); }, 110);
+  }
+  function onVisual(e) {
+    if (e.end) { stop(); return; }
+    if (metroOn) flash();
+    if (e.count) { setPosText('นับนำ ' + e.count); return; }
+    clearActive();
+    var bar = Math.floor(e.pos / 4);
+    slotEls[e.pos].classList.add('on');
+    barEls[bar].classList.add('playing');
+    if (bar !== lastBar) {
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      barEls[bar].scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    }
+    lastSlot = e.pos; lastBar = bar;
+    setPosText('ห้อง ' + (bar + 1) + ' / ' + (tokens.length / 4) + ' · จังหวะ ' + (e.pos % 4 + 1));
+  }
+  function frame() {
+    if (!state.playing) return;
+    var now = ctx.currentTime;
+    while (visQ.length && visQ[0].t <= now) onVisual(visQ.shift());
+    if (state.playing) raf = requestAnimationFrame(frame);
+  }
+
+  var ICON_PLAY = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>';
+  var ICON_STOP = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor"/></svg>';
+  function setPlayUI(on) {
+    $('#playIcon').innerHTML = on ? ICON_STOP : ICON_PLAY;
+    $('#playLabel').textContent = on ? 'หยุด' : 'เล่น';
+    $('#play').setAttribute('aria-label', on ? 'หยุด' : 'เล่น');
+  }
+  function start() {
+    ensureAudio();
+    newSession();
+    state.pos = state.startBar * 4;
+    state.finished = false;
+    state.countLeft = $('#countIn').checked ? 4 : 0;
+    state.nextTime = ctx.currentTime + 0.08;
+    visQ.length = 0;
+    state.playing = true;
+    setPlayUI(true);
+    clearInterval(timer);
+    timer = setInterval(schedule, 25);
+    schedule();
+    raf = requestAnimationFrame(frame);
+  }
+  function stop() {
+    state.playing = false;
+    clearInterval(timer);
+    cancelAnimationFrame(raf);
+    visQ.length = 0;
+    if (ctx && sess) newSession();
+    clearActive();
+    setPlayUI(false);
+    setPosText('ห้อง ' + (state.startBar + 1) + ' / ' + (tokens.length / 4));
+  }
+  function jump(bar) {
+    newSession();
+    clearActive();
+    state.pos = bar * 4;
+    state.finished = false;
+    state.countLeft = 0;
+    visQ.length = 0;
+    state.nextTime = ctx.currentTime + 0.05;
+    schedule();
+  }
+  function setStartBar(i) {
+    barEls[state.startBar].classList.remove('start');
+    state.startBar = i;
+    barEls[i].classList.add('start');
+    setPosText('เริ่มที่ห้อง ' + (i + 1) + ' / ' + (tokens.length / 4));
+  }
+  function pickBar(el) {
+    var b = el && el.closest ? el.closest('.bar') : null;
+    if (!b) return;
+    var i = Number(b.dataset.bar);
+    if (state.playing) jump(i); else setStartBar(i);
+  }
+
+  // ---------- controls ----------
+  $('#play').addEventListener('click', function () { if (state.playing) stop(); else start(); });
+  scoreEl.addEventListener('click', function (e) { pickBar(e.target); });
+  scoreEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickBar(e.target); }
+  });
+
+  function setBpm(v) {
+    v = Math.max(40, Math.min(300, Math.round(v)));
+    bpm = v;
+    $('#bpm').value = v;
+    $('#bpmOut').textContent = v;
+    $('#bpmShow').textContent = v;
+  }
+  $('#bpm').addEventListener('input', function (e) { setBpm(Number(e.target.value)); });
+  $('#bpmDown').addEventListener('click', function () { setBpm(bpm - 4); });
+  $('#bpmUp').addEventListener('click', function () { setBpm(bpm + 4); });
+  $('#volNote').addEventListener('input', applyVolumes);
+  $('#volClick').addEventListener('input', applyVolumes);
+  $('#metro').addEventListener('click', function () {
+    metroOn = !metroOn;
+    this.setAttribute('aria-pressed', String(metroOn));
+  });
+
+  function setMsg(text, bad) {
+    var m = $('#msg');
+    m.textContent = text;
+    m.className = bad ? 'bad' : '';
+  }
+  $('#apply').addEventListener('click', function () {
+    var parsed;
+    try { parsed = parseScore($('#src').value); }
+    catch (err) { setMsg(err.message, true); return; }
+    if (state.playing) stop();
+    tokens = parsed;
+    computeHold();
+    render();
+    setMsg('ใช้โน้ตใหม่แล้ว · ' + (tokens.length / 4) + ' ห้อง', false);
+  });
+  $('#reset').addEventListener('click', function () {
+    if (state.playing) stop();
+    tokens = parseScore(DEFAULT_TEXT);
+    computeHold();
+    render();
+    $('#src').value = toText();
+    setMsg('คืนโน้ตเดิมแล้ว', false);
+  });
+
+  tokens = parseScore(DEFAULT_TEXT);
+  computeHold();
+  render();
+  setBpm(96);
+  setPlayUI(false);
+  $('#src').value = toText();
+})();
+</script>
